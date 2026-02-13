@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Instagram Video Transcriber</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>Instagram Video Transcriber</h1>
+      <p class="subtitle">Paste a public Instagram post/reel/video URL and get a copyable transcript.</p>
+
+      <label for="url">Instagram URL</label>
+      <input id="url" placeholder="https://www.instagram.com/reel/..." />
+
+      <label for="model">Whisper Model</label>
+      <select id="model">
+        <option value="tiny">tiny (fastest)</option>
+        <option value="base" selected>base (balanced)</option>
+        <option value="small">small</option>
+        <option value="medium">medium</option>
+        <option value="large">large (slowest)</option>
+      </select>
+
+      <button id="transcribeBtn">Transcribe</button>
+      <p id="status"></p>
+
+      <section id="resultSection" class="hidden">
+        <div class="result-header">
+          <h2>Transcript</h2>
+          <button id="copyBtn">Copy Text</button>
+        </div>
+        <textarea id="transcript" readonly></textarea>
+      </section>
+    </main>
+
+    <script>
+      const transcribeBtn = document.getElementById('transcribeBtn');
+      const copyBtn = document.getElementById('copyBtn');
+      const statusEl = document.getElementById('status');
+      const transcriptEl = document.getElementById('transcript');
+      const resultSection = document.getElementById('resultSection');
+
+      transcribeBtn.addEventListener('click', async () => {
+        const url = document.getElementById('url').value.trim();
+        const model = document.getElementById('model').value;
+
+        if (!url) {
+          statusEl.textContent = 'Please paste an Instagram URL.';
+          return;
+        }
+
+        statusEl.textContent = 'Downloading and transcribing... this can take a while.';
+        transcribeBtn.disabled = true;
+        resultSection.classList.add('hidden');
+
+        try {
+          const response = await fetch('/api/transcribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url, model }),
+          });
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(data.error || 'Failed to transcribe video');
+          }
+
+          transcriptEl.value = data.text || '';
+          resultSection.classList.remove('hidden');
+          statusEl.textContent = 'Transcription complete.';
+        } catch (error) {
+          statusEl.textContent = `Error: ${error.message}`;
+        } finally {
+          transcribeBtn.disabled = false;
+        }
+      });
+
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(transcriptEl.value);
+          statusEl.textContent = 'Transcript copied to clipboard.';
+        } catch {
+          transcriptEl.select();
+          document.execCommand('copy');
+          statusEl.textContent = 'Transcript copied using fallback.';
+        }
+      });
+    </script>
+  </body>
+</html>
